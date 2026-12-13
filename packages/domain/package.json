@@ -1,0 +1,12 @@
+{
+  "name": "@flowlab/domain",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./fixtures": "./fixtures/index.js"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  }
+}

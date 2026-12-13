@@ -1,0 +1,45 @@
+{
+  "name": "flowlab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server",
+    "packages/domain"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev -w server\" \"npm run dev -w client\"",
+    "start": "npm start -w server",
+    "build": "npm run build -w client",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test:domain": "vitest run packages/domain/tests",
+    "test:server": "vitest run server/tests --no-file-parallelism",
+    "test:client": "vitest run --config client/vitest.config.js",
+    "test:e2e": "playwright test",
+    "seed:demo": "node --env-file=.env server/src/scripts/seed.js",
+    "db:indexes": "node --env-file=.env server/src/scripts/indexes.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "^1.0.0",
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.0.0",
+    "concurrently": "^9.0.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^16.0.0",
+    "jsdom": "^27.0.0",
+    "prettier": "^3.0.0",
+    "supertest": "^7.0.0",
+    "vitest": "^4.0.0"
+  },
+  "allowScripts": {
+    "argon2@0.44.0": true
+  }
+}

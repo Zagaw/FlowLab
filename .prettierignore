@@ -1,0 +1,7 @@
+node_modules
+client/dist
+package-lock.json
+implementation_plan.md
+.local
+test-results
+playwright-report

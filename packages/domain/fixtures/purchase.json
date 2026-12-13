@@ -1,0 +1,180 @@
+{
+  "formatVersion": 1,
+  "name": "Equipment purchase",
+  "description": "Test purchase approval rules",
+  "roles": [
+    {
+      "id": "manager",
+      "name": "Manager"
+    },
+    {
+      "id": "finance",
+      "name": "Finance"
+    }
+  ],
+  "inputFields": [
+    {
+      "key": "amount",
+      "label": "Amount (MMK)",
+      "type": "number",
+      "required": true,
+      "integer": true,
+      "min": 0,
+      "max": 1000000000000
+    },
+    {
+      "key": "department",
+      "label": "Department",
+      "type": "enum",
+      "required": true,
+      "options": ["development", "operations", "sales"]
+    },
+    {
+      "key": "requestTitle",
+      "label": "Request title",
+      "type": "string",
+      "required": true,
+      "minLength": 1,
+      "maxLength": 120
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Request submitted",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "config": {}
+    },
+    {
+      "id": "amount-check",
+      "type": "decision",
+      "label": "Above manager limit?",
+      "position": {
+        "x": 300,
+        "y": 130
+      },
+      "config": {}
+    },
+    {
+      "id": "manager",
+      "type": "task",
+      "label": "Manager review",
+      "position": {
+        "x": 300,
+        "y": 280
+      },
+      "config": {
+        "roleId": "manager",
+        "outcomes": ["approved", "rejected"],
+        "durationMinutes": 30
+      }
+    },
+    {
+      "id": "finance",
+      "type": "task",
+      "label": "Finance processing",
+      "position": {
+        "x": 300,
+        "y": 430
+      },
+      "config": {
+        "roleId": "finance",
+        "outcomes": ["completed"],
+        "durationMinutes": 20
+      }
+    },
+    {
+      "id": "approved",
+      "type": "end",
+      "label": "Approved",
+      "position": {
+        "x": 300,
+        "y": 580
+      },
+      "config": {
+        "outcome": "approved"
+      }
+    },
+    {
+      "id": "rejected",
+      "type": "end",
+      "label": "Rejected",
+      "position": {
+        "x": 650,
+        "y": 280
+      },
+      "config": {
+        "outcome": "rejected"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-start-check",
+      "source": "start",
+      "target": "amount-check",
+      "label": "",
+      "routing": {
+        "type": "always"
+      }
+    },
+    {
+      "id": "e-check-manager",
+      "source": "amount-check",
+      "target": "manager",
+      "label": "Above limit",
+      "routing": {
+        "type": "condition",
+        "condition": {
+          "kind": "predicate",
+          "field": "amount",
+          "operator": "gt",
+          "value": 500000
+        }
+      }
+    },
+    {
+      "id": "e-check-finance",
+      "source": "amount-check",
+      "target": "finance",
+      "label": "At or below limit",
+      "routing": {
+        "type": "fallback"
+      }
+    },
+    {
+      "id": "e-manager-finance",
+      "source": "manager",
+      "target": "finance",
+      "label": "Approved",
+      "routing": {
+        "type": "outcome",
+        "outcome": "approved"
+      }
+    },
+    {
+      "id": "e-manager-rejected",
+      "source": "manager",
+      "target": "rejected",
+      "label": "Rejected",
+      "routing": {
+        "type": "outcome",
+        "outcome": "rejected"
+      }
+    },
+    {
+      "id": "e-finance-approved",
+      "source": "finance",
+      "target": "approved",
+      "label": "Completed",
+      "routing": {
+        "type": "outcome",
+        "outcome": "completed"
+      }
+    }
+  ]
+}
