@@ -18,6 +18,12 @@ Permanent workflow deletion uses a persistent marker and removes child records b
 
 Register/login on HTTPS; reload; create/save/snapshot/run; stop/restart the app; reopen the saved run; refresh a nested browser URL; verify unknown `/api` URLs remain JSON 404; verify unowned access is 404 and cookies are Secure/HttpOnly/SameSite=Lax. Check the missing-rejection diagnostic demonstration and readiness during a database outage. Only authorized operators should deploy to a public target.
 
+## Optional AI generation
+
+Configure the AI environment from `.env.example` through server secrets and run `npm run db:indexes` to create the unique/TTL usage-counter indexes before enabling generation. A missing AI key disables only generation. Never use a `VITE_` key or include credentials in client files. Only explicit free models are accepted, with zero prompt/completion/request price caps and an optional free-only fallback.
+
+Allow outbound HTTPS to `openrouter.ai` and a reverse-proxy response timeout above two provider timeouts plus overhead (for the default, at least 210 seconds). No streaming connection is required. Persist MongoDB `aiusages` counters across API restarts to retain daily limits. Usage records contain no descriptions/answers; they expire after a retention margin. Include the collection/indexes in backup verification while retaining the recorded historical drill results below. See [AI operations and provider data policies](ai-generation.md). Single-process concurrency/intent coordination remains a deployment constraint.
+
 ## Backup and restore
 
 Use MongoDB Database Tools with private credentials supplied through the operator's secret manager. `mongodump --uri "$MONGODB_URI" --archive=flowlab.archive --gzip` captures users, workflows, versions, scenarios, runs and sessions. Encrypt/access-control backups and define retention. Session backups are sensitive; restoring them may revive still-valid sessions, so clear the restored session collection when appropriate and rotate session secrets after an incident.

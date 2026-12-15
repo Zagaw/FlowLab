@@ -1,5 +1,5 @@
 import styles from './App.module.css';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, lazy, Suspense } from 'react';
 import {
   createBrowserRouter,
   RouterProvider,
@@ -18,6 +18,7 @@ import Editor from '../features/editor/Editor.jsx';
 import Scenarios from '../features/scenarios/Scenarios.jsx';
 import { Runs, RunDetail, Versions, Compare } from '../features/simulations/Runs.jsx';
 import Landing from '../features/landing/Landing.jsx';
+const GenerateWorkflow = lazy(() => import('../features/generation/GenerateWorkflow.jsx'));
 const Auth = createContext(null);
 function Root() {
   const user = useApi('/auth/me');
@@ -222,6 +223,9 @@ function Workflows() {
           <p>Make the rules visible. Explore what happens next.</p>
         </div>
         <div className="actions">
+          <Link className="button" to="/workflows/generate">
+            Generate from description
+          </Link>
           <label className="button">
             Import JSON
             <input
@@ -423,6 +427,14 @@ const router = createBrowserRouter([
         element: <Protected />,
         children: [
           { path: '/workflows', element: <Workflows /> },
+          {
+            path: '/workflows/generate',
+            element: (
+              <Suspense fallback={<p role="status">Opening workflow generation…</p>}>
+                <GenerateWorkflow />
+              </Suspense>
+            ),
+          },
           {
             path: '/workflows/:workflowId',
             element: <WorkflowShell />,

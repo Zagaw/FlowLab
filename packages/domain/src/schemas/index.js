@@ -124,7 +124,7 @@ const nodeBase = {
   label: text.min(1),
   position: z.object({ x: safeNumber, y: safeNumber }).strict(),
 };
-const nodeSchema = z.discriminatedUnion('type', [
+export const nodeSchema = z.discriminatedUnion('type', [
   z.object({ ...nodeBase, type: z.literal('start'), config: z.object({}).strict() }).strict(),
   z.object({ ...nodeBase, type: z.literal('decision'), config: z.object({}).strict() }).strict(),
   z

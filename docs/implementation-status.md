@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-14. Required v1 implementation is present. Phases 0–8 and available local Phase 9 checks are complete. External/container verification remains pending below. Optional roadmap work is future work.
+Updated 2026-12-15. Required v1 implementation is present. Phases 0–8 and available local Phase 9 checks are complete. External/container verification remains pending below. The user authorized the AI assistance roadmap feature on 2026-12-15; implementation is in progress. Other optional roadmap work remains future work.
 
 ## Phase 0 — complete
 
@@ -68,24 +68,24 @@ Updated 2026-12-14. Required v1 implementation is present. Phases 0–8 and avai
 
 ## Verification results
 
-| Check                | Result                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| npm ci               | Passed; 0 reported vulnerabilities                                                   |
-| npm run dev          | Passed; real API/MongoDB and strict Vite ports                                       |
-| npm run lint         | Passed (ESLint 10)                                                                   |
-| npm run test:domain  | 38 passed                                                                            |
-| npm run test:server  | 18 real-MongoDB tests passed, including permanent deletion, restart and seed CLI     |
-| npm run test:client  | 12 passed (including landing, name and canvas regressions)                           |
-| npm run build        | Passed (Vite 8)                                                                      |
-| npm run test:e2e     | 14 Chromium journeys verified (2026-12-14; one network interruption passed on rerun) |
-| Backup/restore       | Passed; documents/indexes/hashes matched                                             |
-| Large domain fixture | 100 measured runs: 9.38 ms median / 46.86 ms p95 / 58.06 ms max                      |
+| Check                | Result                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| npm ci               | Passed; 0 reported vulnerabilities                                                  |
+| npm run dev          | Passed; real API/MongoDB and strict Vite ports                                      |
+| npm run lint         | Passed (ESLint 10)                                                                  |
+| npm run test:domain  | 45 passed, including shared generation contracts/layout/language checks             |
+| npm run test:server  | 24 real-MongoDB tests passed, including AI access, quotas, correction and ownership |
+| npm run test:client  | 17 passed, including generation review, clarification, consent and quota handling   |
+| npm run build        | Passed (Vite 8)                                                                     |
+| npm run test:e2e     | 18 Chromium journeys passed (2026-12-15)                                            |
+| Backup/restore       | Passed; documents/indexes/hashes matched                                            |
+| Large domain fixture | 100 measured runs: 9.38 ms median / 46.86 ms p95 / 58.06 ms max                     |
 
 ## Remaining environment checks and known limits
 
 - Docker is unavailable: image build and Compose execution have not run. The same source production build/static routing passed outside a container. Run container smoke checks on a Docker-capable host before release.
 - External HTTPS/reverse-proxy/managed-MongoDB deployment was not requested or supplied. Cookie attributes passed under a simulated trusted HTTPS proxy; run the smoke checklist on the actual hosting topology.
-- Nonblocking Vite warnings: large initial bundle (~792 kB uncompressed) and a dependency's use-no-memo directive. Chromium occasionally reports React Flow ResizeObserver notification warnings during rapid tab/edit layout transitions; recorded functional/layout checks pass. Warnings are not suppressed.
+- Nonblocking Vite warnings: large initial bundle (~795 kB uncompressed) and a dependency's use-no-memo directive. Generation UI is a separate lazy chunk (~14 kB). Chromium occasionally reports React Flow ResizeObserver notification warnings during rapid tab/edit layout transitions; recorded functional/layout checks pass. Warnings are not suppressed.
 - Rate limits are in memory for one API instance, as specified. Historical executable engine bundles and optional roadmap capabilities remain future work.
 
 ## 2026-12-14 — Workflow name editing fix
@@ -117,6 +117,16 @@ Updated 2026-12-14. Required v1 implementation is present. Phases 0–8 and avai
 - `/workflows` and nested resource routes remain protected. Landing links lead new visitors to registration and signed-in visitors to their workspace. The login/register brand returns home. Added mobile navigation, a skip link, keyboard-operable example buttons, live result text, native expandable FAQs and page metadata.
 - Verified all 12 client tests, lint, production build and whitespace checks. All 14 browser journeys were verified against real MongoDB on isolated ports 5109/5189; one existing journey was interrupted while loading React by Chromium's `ERR_NETWORK_CHANGED` and passed on targeted rerun. All three landing journeys passed again after final typography changes. Inspected full desktop/mobile screenshots and verified no horizontal overflow at 390px and 320px. Tests covered example switching without writes, registration, signed-in workspace links, FAQ expansion, mobile navigation and protected-route redirects. No user's workflows or running development server were changed by verification.
 
+## 2026-12-15 — AI workflow generation implemented; live bilingual quality limited
+
+- Authorized scope: OpenRouter free-only generation; English, Myanmar Unicode and mixed descriptions; clarification questions; reviewed preview with automatic layout; acceptance creates an ordinary workflow editable in the existing canvas. Validation and deterministic execution stay in the framework-independent domain package.
+- Stage 1 complete: shared generation contracts, schema/semantic validation, stable graph IDs, deterministic Dagre layout, free-only provider adapter, zero-price caps, 90-second per-call default timeout (maximum 120 seconds), bounded correction/fallback and persisted atomic usage limits. Intent reuse and concurrency are bounded per API process; documented limitations remain for multiple instances/restarts.
+- Stage 2 complete: authenticated `/workflows/generate` page, language selection, external-processing consent, English/Myanmar examples, clarification loop, assumptions, readable routing/configuration review and explicit acceptance. Accepted definitions use the ordinary workflow create/edit/save APIs. Existing revision, ownership, snapshot and engine contracts remain in force. Added the usage-counter indexes to the configured local database; no existing workflows were changed.
+- Stage 3 local checks: 45 domain, 24 server, 17 client tests and all 18 Chromium journeys pass, plus lint/build. Inspected desktop/mobile screenshots and checked narrow-screen overflow. Browser generation tests explicitly control the external provider boundary; subsequent creation, editing, saving/reloading, snapshot and rejection execution use the real API/MongoDB. The production application has no fixture-provider mode.
+- Live verification used the key supplied by the user in ignored `.env` and only synthetic process descriptions. Google Gemma free endpoints returned upstream 429 despite unused account quota; Meta/GLM endpoints declined access. NVIDIA's free endpoint worked and became the configurable default. Live English generation passed independent three-day boundary, approval, rejection and configured-minute checks (about 23–29 seconds with reasoning enabled/low). Disabling reasoning produced an omitted decision in one English result, so low reasoning is retained.
+- Genuine provider/quality limitation: live Myanmar returned a clarification, then timed out after a supplied answer, including a repeat with a 90-second timeout. Mixed-language attempts included structurally valid output and timeouts; reliable generation with Myanmar labels was not established. Myanmar output is visibly marked experimental. Unicode input, language selection and clarification transport are covered by tests, but these are not represented as proof of live language accuracy. No failed request creates a workflow and no sample graph replaces a provider failure.
+- Added opt-in `npm run test:ai:live`, independent executable acceptance cases and ignored reports under `.local/ai-evaluation*.json`. Supports `--case=English|Myanmar|Mixed` and optional `--answers-file=...` for an explicit clarification follow-up. Live checks intentionally return nonzero on timeouts, clarification-only or semantic mismatches. They are not run in CI or treated as passing because of offline fixtures.
+
 ## Next task
 
-Review the local app and deployment configuration. Execute container and actual HTTPS deployment smoke checks when those environments are available before marking external release verification complete.
+Evaluate a free provider with reliable Myanmar quality/capacity before promoting Myanmar output beyond experimental. Review the local app and deployment configuration; execute container and actual HTTPS deployment smoke checks when available before marking external release verification complete.

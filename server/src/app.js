@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs';
 import { screen } from '@flowlab/domain';
 import { authRoutes } from './routes/auth.js';
 import { resourceRoutes } from './routes/resources.js';
+import { generationRoutes } from './routes/generation.js';
 import { errorHandler, fail } from './middleware/errors.js';
 
 /** Construct the HTTP app without listening; requires a real connected MongoDB session store. */
@@ -18,6 +19,7 @@ export function createApp(
   config,
   {
     executionDependencies,
+    generationDependencies,
     ready,
     logger = pino({
       level: config.LOG_LEVEL,
@@ -144,6 +146,7 @@ export function createApp(
       executionDependencies,
     ),
   );
+  app.use('/api/v1/workflow-generations', generationRoutes(config, generationDependencies));
   app.use('/api', () => fail(404, 'NOT_FOUND', 'API route unavailable.'));
   const staticPath = fileURLToPath(new URL('../../client/dist/', import.meta.url));
   if (existsSync(staticPath)) {

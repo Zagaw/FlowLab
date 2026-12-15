@@ -147,7 +147,20 @@ export const Run = model(
   ],
   true,
 );
-export const models = [User, Workflow, Version, Scenario, Run];
+// Provider-attempt counters only; no prompts, answers or generated user content.
+export const AiUsage = model(
+  'AiUsage',
+  {
+    key: { type: String, required: true },
+    count: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true },
+  },
+  [
+    [{ key: 1 }, { unique: true }],
+    [{ expiresAt: 1 }, { expireAfterSeconds: 0 }],
+  ],
+);
+export const models = [User, Workflow, Version, Scenario, Run, AiUsage];
 export async function createIndexes() {
   for (const m of models) await m.createIndexes();
 }

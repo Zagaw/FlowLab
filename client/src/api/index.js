@@ -7,10 +7,11 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
-export async function api(path, { method = 'GET', body, key } = {}) {
+export async function api(path, { method = 'GET', body, key, signal } = {}) {
   if (method !== 'GET' && !csrfToken) await ensureCsrf();
   const response = await fetch(`/api/v1${path}`, {
     method,
+    signal,
     credentials: 'same-origin',
     headers: {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),

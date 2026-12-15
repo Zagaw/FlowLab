@@ -21,6 +21,7 @@
     "test:server": "vitest run server/tests --no-file-parallelism",
     "test:client": "vitest run --config client/vitest.config.js",
     "test:e2e": "playwright test",
+    "test:ai:live": "node --env-file=.env server/src/scripts/evaluate-generation.js",
     "seed:demo": "node --env-file=.env server/src/scripts/seed.js",
     "db:indexes": "node --env-file=.env server/src/scripts/indexes.js"
   },

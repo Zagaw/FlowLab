@@ -10,6 +10,7 @@ Verified on Windows with Node **24.24.0**, npm **11.21.3**, and MongoDB **8.0**.
 | React Router DOM                   | 7.18.7                                                 |
 | TanStack Query / Zustand           | 5.108.7 / 5.1.0                                        |
 | Zod                                | 4.6.7                                                  |
+| Dagre (generated graph layout)     | @dagrejs/dagre 3.1.5                                   |
 | Express / Mongoose                 | 5.3.0 / 9.13.4                                         |
 | express-session / connect-mongo    | 1.19.0 / 6.0.0                                         |
 | Argon2                             | 0.44.0 (Argon2id, 64 MiB, 3 iterations, parallelism 1) |

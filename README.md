@@ -18,6 +18,12 @@ Each workflow card offers **Archive/Restore** and **Delete permanently**, includ
 
 The landing page explains visual design, validation, snapshots, scenario simulation, replay, comparison and exports. Its interactive equipment-purchase preview uses reviewed examples from the included domain fixtures. These public illustrations do not create workflows or saved runs; actual execution remains authenticated and server-authorized. Template counts come from the same fixtures used by the workspace.
 
+## Generate from a description
+
+Add your server-only `OPENROUTER_API_KEY` to `.env`, run `npm run db:indexes`, and restart the API. Select **My workflows → Generate from description**. Describe a process in English, Myanmar Unicode or both, answer clarification questions, and review the generated canvas and assumptions. Confirm review to create a normal private workflow, then edit, save, snapshot and simulate it as usual.
+
+Generation uses explicit OpenRouter `:free` models with zero-price routing caps. The default is `nvidia/nemotron-3.5-super-vl:free`; `OPENROUTER_MODEL` and an optional free-only fallback are configurable. Free providers have quotas, variable availability and their own data policies; use sample descriptions without confidential/personal data. Provider errors preserve the description. Manual design and templates continue to work without an AI key. See [AI setup, limits and verification](docs/ai-generation.md).
+
 ## Checks
 
 ```sh
@@ -43,4 +49,4 @@ On POSIX shells use `export TEST_MONGODB_URI=...`. Browser tests start the API o
 
 `npm run build` then `npm start` serves the SPA and `/api/v1` from Express on one origin. Configure the required MongoDB URI, real session secret, HTTPS `APP_ORIGIN`, and actual proxy hop count. Create indexes as an explicit release step. See [deployment](docs/deployment.md), [API](docs/api.md), [engine semantics](docs/engine-semantics.md), [toolchain](docs/toolchain.md), [demo](docs/demo-script.md), and [implementation status](docs/implementation-status.md).
 
-This release simulates supplied business outcomes. Processing time is a sum of configured task minutes, including attempted visits; it does not model queues or predict turnaround time. Optional roadmap features in the supplied plan remain future work.
+This release simulates supplied business outcomes. Processing time is a sum of configured task minutes, including attempted visits; it does not model queues or predict turnaround time. AI draft generation was authorized separately on 2026-12-15; other optional roadmap features remain future work.

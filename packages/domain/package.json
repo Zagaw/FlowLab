@@ -4,9 +4,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.js",
-    "./fixtures": "./fixtures/index.js"
+    "./fixtures": "./fixtures/index.js",
+    "./generation": "./src/generation/index.js"
   },
   "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
     "zod": "^4.0.0"
   }
 }

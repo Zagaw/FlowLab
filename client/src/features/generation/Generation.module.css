@@ -1,0 +1,272 @@
+.page {
+  padding-bottom: 40px;
+  font-family: 'DM Sans', 'Myanmar Text', 'Noto Sans Myanmar', system-ui, sans-serif;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 30px;
+  margin: 30px 0;
+}
+.heading p {
+  color: var(--muted);
+  max-width: 740px;
+}
+.heading > svg {
+  color: var(--teal);
+  flex: none;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(310px, 0.8fr) minmax(0, 1.3fr);
+  gap: 25px;
+  align-items: start;
+}
+.formPanel,
+.preview,
+.acceptPanel,
+.empty {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.formPanel {
+  padding: 25px;
+}
+.formPanel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
+}
+.formPanel h2 svg {
+  color: var(--teal);
+}
+.formPanel > p,
+.acceptPanel > p,
+.reviewDetails > p,
+.previewHeader p,
+.empty p {
+  color: #526879;
+}
+.formPanel p,
+.formPanel label,
+.reviewDetails li {
+  overflow-wrap: anywhere;
+}
+.fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.fieldset textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.9;
+  font-family: inherit;
+}
+.fieldset select {
+  width: 100%;
+}
+.fieldset > small {
+  display: block;
+  margin: 5px 0 20px;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 20px 0;
+  font-size: 14px;
+}
+.examples > span {
+  color: var(--muted);
+}
+.checkbox {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 22px 0;
+  font-size: 14px;
+  line-height: 1.7;
+  cursor: pointer;
+}
+.checkbox > input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 4px 0 0;
+  accent-color: var(--teal);
+}
+.checkbox > span {
+  min-width: 0;
+}
+.availability {
+  background: #f1f6f7;
+  padding: 17px;
+  margin-top: 24px;
+  border-radius: 7px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.availability p {
+  margin: 8px 0;
+}
+.availability small {
+  font-size: 12px;
+}
+.clarifications {
+  padding: 20px 0;
+  margin-top: 20px;
+  border-block: 1px solid var(--border);
+}
+.progress {
+  color: var(--teal);
+  padding: 16px;
+  background: #edf8f5;
+  border-radius: 7px;
+}
+.preview {
+  overflow: hidden;
+}
+.previewHeader {
+  padding: 25px 25px 12px;
+}
+.previewHeader h2 {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.previewHeader p {
+  margin-top: 0;
+}
+.previewHeader .eyebrow {
+  color: var(--teal);
+}
+.valid {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 14px;
+  color: #146f60;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 14px 25px;
+  background: #f5f8fa;
+  font-size: 14px;
+  color: #4b6676;
+  border-block: 1px solid var(--border);
+}
+.canvas {
+  height: 540px;
+  border-bottom: 1px solid var(--border);
+}
+.canvas > div {
+  height: 100%;
+  min-height: 0;
+}
+.reviewDetails {
+  padding: 20px 25px;
+}
+.reviewDetails li {
+  margin: 10px 0;
+  line-height: 1.8;
+}
+.reviewDetails ul {
+  padding-left: 22px;
+}
+.reviewDetails summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 14px 0;
+}
+.reviewDetails details {
+  border-block: 1px solid var(--border);
+  margin: 20px 0;
+}
+.reviewDetails small {
+  font-size: 14px;
+  color: #526879;
+}
+.caveat {
+  font-size: 14px;
+  background: #f3f6f8;
+  padding: 15px;
+  border-radius: 7px;
+}
+.acceptPanel {
+  margin-top: 20px;
+  padding: 5px 25px 20px;
+}
+.acceptPanel p {
+  font-size: 14px;
+  margin-bottom: 0;
+}
+.empty {
+  min-height: 460px;
+  padding: 50px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.empty > svg {
+  color: var(--teal);
+  margin-bottom: 20px;
+}
+.empty h2 {
+  font-size: 1.4rem;
+}
+.empty ol {
+  color: #526879;
+  line-height: 2.2;
+  padding-left: 20px;
+}
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+    gap: 18px;
+  }
+  .formPanel {
+    padding: 20px;
+  }
+  .heading h1 {
+    font-size: 2rem;
+  }
+  .empty {
+    padding: 30px;
+  }
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .heading {
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .heading > svg {
+    width: 27px;
+    margin-top: 8px;
+  }
+  .heading h1 {
+    font-size: 1.9rem;
+  }
+  .previewHeader,
+  .reviewDetails {
+    padding: 20px;
+  }
+  .canvas {
+    height: 420px;
+  }
+  .acceptPanel {
+    padding-inline: 20px;
+  }
+  .empty {
+    min-height: 280px;
+  }
+}
