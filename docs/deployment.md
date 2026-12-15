@@ -12,6 +12,8 @@ Use one application origin: HTTPS reverse proxy → Node service on 5000 → per
 
 Liveness `/api/v1/health/live` is process-only. Readiness `/api/v1/health/ready` checks both data and session clients and returns 503 without connection details on failure. SIGTERM stops accepting requests, closes idle connections, closes session/Mongoose clients, and bounds shutdown to ten seconds.
 
+Permanent workflow deletion uses a persistent marker and removes child records before the parent. If interrupted, use **Retry deletion** in the workflow list after restoring database availability; do not clear the marker to attempt restoration, since some records may already be removed. Workflow mutations are coordinated within one API process. Do not run multiple API processes or external workflow writers concurrently without adding shared write coordination.
+
 ## Smoke checks
 
 Register/login on HTTPS; reload; create/save/snapshot/run; stop/restart the app; reopen the saved run; refresh a nested browser URL; verify unknown `/api` URLs remain JSON 404; verify unowned access is 404 and cookies are Secure/HttpOnly/SameSite=Lax. Check the missing-rejection diagnostic demonstration and readiness during a database outage. Only authorized operators should deploy to a public target.

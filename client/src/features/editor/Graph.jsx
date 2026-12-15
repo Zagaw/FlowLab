@@ -7,13 +7,21 @@ import {
   Handle,
   Position,
   MarkerType,
+  useUpdateNodeInternals,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { GitBranch, Square, Play, Flag } from 'lucide-react';
 const icons = { start: Play, task: Square, decision: GitBranch, end: Flag };
+const EMPTY_IDS = Object.freeze([]);
 function ProcessNode({ data, selected }) {
   const n = data.node,
     Icon = icons[n.type];
+  const updateNodeInternals = useUpdateNodeInternals();
+  const outcomeHandles = n.type === 'task' ? JSON.stringify(n.config.outcomes) : null;
+  useEffect(() => {
+    if (outcomeHandles !== null) updateNodeInternals(n.id);
+    // React Flow returns a fresh updater function; refresh only when handles change.
+  }, [n.id, outcomeHandles]);
   const handles =
     n.type === 'task'
       ? n.config.outcomes.map((o) => ({ id: `outcome:${o}`, label: o }))
@@ -58,12 +66,13 @@ function ProcessNode({ data, selected }) {
   );
 }
 const nodeTypes = { process: ProcessNode };
-export function graphNodes(d, { selectedId, currentId, visited = [] } = {}) {
+export function graphNodes(d, { selectedId, currentId, visited = EMPTY_IDS, measurements } = {}) {
   return d.nodes.map((n) => ({
     id: n.id,
     type: 'process',
     position: n.position,
     selected: n.id === selectedId,
+    ...(measurements?.has(n.id) ? { measured: measurements.get(n.id) } : {}),
     data: { node: n, current: n.id === currentId, visited: visited.includes(n.id) },
   }));
 }
@@ -100,18 +109,29 @@ export function Graph({
   onDragStart,
   readOnly = false,
   currentId,
-  visitedNodes = [],
-  visitedEdges = [],
+  visitedNodes = EMPTY_IDS,
+  visitedEdges = EMPTY_IDS,
 }) {
   const [instance, setInstance] = useState(null);
+  // React Flow's dimensions belong to the canvas, never the persisted domain graph.
+  const [measurements, setMeasurements] = useState(() => new Map());
+  const nodeIds = useMemo(() => new Set(definition.nodes.map((n) => n.id)), [definition.nodes]);
+  useEffect(() => {
+    setMeasurements((current) =>
+      [...current.keys()].every((id) => nodeIds.has(id))
+        ? current
+        : new Map([...current].filter(([id]) => nodeIds.has(id))),
+    );
+  }, [nodeIds]);
   const nodes = useMemo(
     () =>
       graphNodes(definition, {
         selectedId: selection?.kind === 'node' ? selection.id : null,
         currentId,
         visited: visitedNodes,
+        measurements,
       }),
-    [definition, selection, currentId, visitedNodes],
+    [definition, selection, currentId, visitedNodes, measurements],
   );
   const edges = useMemo(
     () =>
@@ -160,8 +180,25 @@ export function Graph({
         onConnect={onConnect}
         onNodeDragStart={onDragStart}
         onNodesChange={(changes) => {
+          const entries = [...changes];
+          setMeasurements((current) => {
+            let next = current;
+            for (const change of entries) {
+              if (change.type !== 'dimensions' || !change.dimensions || !nodeIds.has(change.id))
+                continue;
+              const previous = next.get(change.id);
+              if (
+                previous?.width === change.dimensions.width &&
+                previous?.height === change.dimensions.height
+              )
+                continue;
+              if (next === current) next = new Map(current);
+              next.set(change.id, { ...change.dimensions });
+            }
+            return next;
+          });
           if (!readOnly) {
-            const positions = [...changes].filter((c) => c.type === 'position' && c.position);
+            const positions = entries.filter((c) => c.type === 'position' && c.position);
             if (positions.length) onMove?.(positions);
           }
         }}

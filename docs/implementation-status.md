@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-13. Required v1 implementation is present. Phases 0–8 and available local Phase 9 checks are complete. External/container verification remains pending below. Optional roadmap work is future work.
+Updated 2026-12-14. Required v1 implementation is present. Phases 0–8 and available local Phase 9 checks are complete. External/container verification remains pending below. Optional roadmap work is future work.
 
 ## Phase 0 — complete
 
@@ -29,7 +29,7 @@ Updated 2026-12-13. Required v1 implementation is present. Phases 0–8 and avai
 ## Phase 4 — complete
 
 - Explicit Mongoose schemas/indexes; owner/parent-scoped repositories; Argon2id; persisted sessions; session regeneration/token rotation; CSRF and exact Origin checks; proxy/cookie configuration; rate limits; safe logs/errors.
-- Workflow create/read/save/duplicate/archive/restore, scenario CRUD, atomic revisions, bounded keyset pagination and malformed-ID/body protections.
+- Workflow create/read/save/duplicate/archive/restore, scenario CRUD, atomic revisions, bounded keyset pagination and malformed-ID/body protections. Owner-confirmed permanent workflow deletion was added by explicit user request on 2026-12-14 (details below).
 - Real MongoDB checks cover two users across resource classes, stale revisions/sessions/tokens, archive restrictions and safe cleanup refusal. No mock persistence.
 
 ## Phase 5 — complete
@@ -68,25 +68,54 @@ Updated 2026-12-13. Required v1 implementation is present. Phases 0–8 and avai
 
 ## Verification results
 
-| Check                | Result                                                               |
-| -------------------- | -------------------------------------------------------------------- |
-| npm ci               | Passed; 0 reported vulnerabilities                                   |
-| npm run dev          | Passed; real API/MongoDB and strict Vite ports                       |
-| npm run lint         | Passed (ESLint 10)                                                   |
-| npm run test:domain  | 38 passed                                                            |
-| npm run test:server  | 14 real-MongoDB tests passed, including process restart and seed CLI |
-| npm run test:client  | 5 passed                                                             |
-| npm run build        | Passed (Vite 8)                                                      |
-| npm run test:e2e     | 9 Chromium journeys passed                                           |
-| Backup/restore       | Passed; documents/indexes/hashes matched                             |
-| Large domain fixture | 100 measured runs: 9.38 ms median / 46.86 ms p95 / 58.06 ms max      |
+| Check                | Result                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| npm ci               | Passed; 0 reported vulnerabilities                                                   |
+| npm run dev          | Passed; real API/MongoDB and strict Vite ports                                       |
+| npm run lint         | Passed (ESLint 10)                                                                   |
+| npm run test:domain  | 38 passed                                                                            |
+| npm run test:server  | 18 real-MongoDB tests passed, including permanent deletion, restart and seed CLI     |
+| npm run test:client  | 12 passed (including landing, name and canvas regressions)                           |
+| npm run build        | Passed (Vite 8)                                                                      |
+| npm run test:e2e     | 14 Chromium journeys verified (2026-12-14; one network interruption passed on rerun) |
+| Backup/restore       | Passed; documents/indexes/hashes matched                                             |
+| Large domain fixture | 100 measured runs: 9.38 ms median / 46.86 ms p95 / 58.06 ms max                      |
 
 ## Remaining environment checks and known limits
 
 - Docker is unavailable: image build and Compose execution have not run. The same source production build/static routing passed outside a container. Run container smoke checks on a Docker-capable host before release.
 - External HTTPS/reverse-proxy/managed-MongoDB deployment was not requested or supplied. Cookie attributes passed under a simulated trusted HTTPS proxy; run the smoke checklist on the actual hosting topology.
-- Nonblocking Vite warnings: large initial bundle (~764 kB uncompressed) and a dependency's use-no-memo directive. Chromium occasionally reports React Flow ResizeObserver notification warnings during rapid tab/edit layout transitions; recorded functional/layout checks pass. Warnings are not suppressed.
+- Nonblocking Vite warnings: large initial bundle (~792 kB uncompressed) and a dependency's use-no-memo directive. Chromium occasionally reports React Flow ResizeObserver notification warnings during rapid tab/edit layout transitions; recorded functional/layout checks pass. Warnings are not suppressed.
 - Rate limits are in memory for one API instance, as specified. Historical executable engine bundles and optional roadmap capabilities remain future work.
+
+## 2026-12-14 — Workflow name editing fix
+
+- Reproduced the reported behavior with regression tests: clearing the name was rejected by domain validation on every keystroke, restoring the previous value and showing CONTRACT_INVALID.
+- Keep temporarily empty name text in local editor state while retaining a contract-safe shared definition. The input and title now reflect the current text; blank names show an accessible required-field message and are blocked before save, validation or snapshot requests.
+- Preserve unsaved-navigation protection for an empty name, the 120-character limit, revision saves, undo/redo and explicit server-draft reload. Domain and server contracts remain unchanged.
+- Verified 7 client tests, lint, production build and whitespace checks. The two new regressions cover deleting all characters (including the final U), select-all clearing, replacement/saving, undo/redo and blank-name request prevention. Domain/API release results above remain from 2026-12-13; browser verification was repeated for the canvas fix below.
+
+## 2026-12-14 — Canvas disappearing after saves
+
+- Reproduced after metadata edits and repeated saves: the stored graph retained all six nodes/edges, while React Flow marked measured nodes hidden and stopped drawing their connections. The adapter discarded dimension changes and recreated controlled nodes without their measured sizes.
+- Retain measured dimensions in bounded canvas-only state and reuse them across saves, edits and read-only replay. Remove cache entries for deleted nodes, stabilize empty highlight props, and refresh task handle geometry when outcomes change. Dimensions do not enter domain definitions, mark drafts dirty or add undo actions.
+- Added two deterministic client regressions and a real-browser regression that records transient hiding as well as checking visible nodes, edges, viewport preservation and saved payloads without React Flow properties. Both client regressions and the browser regression failed before the fix and pass afterward.
+- Verified all 9 client tests, all 10 Chromium journeys against real MongoDB, lint, production build and whitespace checks. Browser verification used separate localhost ports 5109/5189 and a dedicated flowlab_canvas_test database, leaving the user's active development session and workflows untouched.
+
+## 2026-12-14 — Confirmed permanent workflow deletion
+
+- User explicitly requested permanent deletion of a workflow and all snapshots, scenarios and run history, overriding the original plan's no-hard-delete restriction. Archive/Restore remains available as a separate action.
+- Added Delete permanently to Active and Archived workflow cards. The confirmation names the workflow, lists everything removed and states that deletion cannot be undone. Cancel sends no deletion request. Success clears related client caches and refreshes the lists.
+- Added owner-scoped `DELETE /api/v1/workflows/:id` with expected revision, authentication, CSRF and Origin protection. Unowned resources return 404; stale revisions return 409 without deleting anything. All cascade queries include both owner and workflow scope.
+- Standalone MongoDB cleanup marks the parent, deletes owned runs/scenarios/snapshots and deletes the parent last. An interruption returns an error and leaves a visible Retry deletion action; the persistent marker blocks normal resource operations until cleanup completes. Workflow writes are serialized within the single API process to prevent in-flight child writes leaving orphan records. Multi-process/external writers require shared coordination before deployment.
+- Verified 18 server tests against real MongoDB, including complete removal, unrelated/other-owner preservation, archived workflows, invalid requests, interrupted cleanup/restart retry and a deliberately delayed concurrent run with differently cased ObjectIds. Verified all 11 browser journeys, including both confirmation choices and active/archived deletion, plus 9 client tests, lint and production build. Testing deleted only dedicated test workflows/databases.
+
+## 2026-12-14 — Public landing page
+
+- Added a responsive React landing page at `/`, with FlowLab's navy/teal visual style, a native workflow illustration, features, a three-step process, included template details, audience guidance, FAQs and account calls to action. Public content describes implemented capabilities and explicitly explains simulation scope, configured task minutes and account privacy.
+- The purchase preview switches between small, approved, rejected and missing-route examples from the shared fixtures. It distinguishes a completed business rejection from a diagnostic stop. Reviewed paths and configured times are checked against the shared domain engine in tests; the preview makes no write requests and creates no authoritative runs. Template node/scenario/role counts are read from the actual fixtures.
+- `/workflows` and nested resource routes remain protected. Landing links lead new visitors to registration and signed-in visitors to their workspace. The login/register brand returns home. Added mobile navigation, a skip link, keyboard-operable example buttons, live result text, native expandable FAQs and page metadata.
+- Verified all 12 client tests, lint, production build and whitespace checks. All 14 browser journeys were verified against real MongoDB on isolated ports 5109/5189; one existing journey was interrupted while loading React by Chromium's `ERR_NETWORK_CHANGED` and passed on targeted rerun. All three landing journeys passed again after final typography changes. Inspected full desktop/mobile screenshots and verified no horizontal overflow at 390px and 320px. Tests covered example switching without writes, registration, signed-in workspace links, FAQ expansion, mobile navigation and protected-route redirects. No user's workflows or running development server were changed by verification.
 
 ## Next task
 

@@ -1021,3 +1021,6 @@ th {
 .field > label {
   color: #4a6071;
 }
+.field-error {
+  color: var(--red);
+}

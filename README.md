@@ -8,11 +8,15 @@ Visual business-process design and deterministic scenario simulation. React/JSX,
 2. Copy `.env.example` to `.env`. Replace `SESSION_SECRET` with a random secret of at least 32 characters. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 3. Start MongoDB: `docker compose up -d mongo`, or start your installed MongoDB listening on `127.0.0.1:27017`. The Compose service uses a persistent named volume.
 4. Run `npm ci`, then `npm run db:indexes`, then `npm run dev`.
-5. Open **http://localhost:5173**, register your own private account, and instantiate a template. Create a snapshot, choose a scenario, and run it.
+5. Open **http://localhost:5173** for the public landing page, then register your own private account and instantiate a template. Create a snapshot, choose a scenario, and run it. Signed-in visitors can open their workspace at `/workflows`.
 
 The client uses `/api/v1` through Vite's port-5000 proxy. Vite is deliberately strict on port 5173: stop the occupying process or deliberately change `client/vite.config.js`, `APP_ORIGIN`, and browser/E2E configuration together. Use `localhost` consistently, since Origin and cookies are checked. No database credentials belong in browser configuration.
 
 Optional seed: `npm run seed:demo -- your-existing-account@example.com`. It creates named purchase, repair, and missing-rejection examples only once. It does not create credentials or delete existing workflows. Production seeding requires `ALLOW_PRODUCTION_SEED=yes` explicitly.
+
+Each workflow card offers **Archive/Restore** and **Delete permanently**, including in the Archived view. Permanent deletion asks for confirmation and removes the workflow with all snapshots, scenarios and run history. If cleanup is interrupted, the card offers **Retry deletion** to finish removing it.
+
+The landing page explains visual design, validation, snapshots, scenario simulation, replay, comparison and exports. Its interactive equipment-purchase preview uses reviewed examples from the included domain fixtures. These public illustrations do not create workflows or saved runs; actual execution remains authenticated and server-authorized. Template counts come from the same fixtures used by the workspace.
 
 ## Checks
 

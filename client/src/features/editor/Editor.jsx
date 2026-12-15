@@ -20,6 +20,14 @@ export default function Editor() {
   const [panel, setPanel] = useState('inspector'),
     [scenarioId, setScenarioId] = useState(''),
     [mode, setMode] = useState('strict');
+  // Keep incomplete text out of the contract-safe domain definition while editing.
+  const [nameInput, setNameInput] = useState(null);
+  const workflowName = nameInput ?? store.definition?.name ?? '';
+  const hasUnfinishedName = nameInput !== null && nameInput !== store.definition?.name;
+  const nameIsEmpty = workflowName.length === 0;
+  useEffect(() => {
+    setNameInput(null);
+  }, [store.definition?.name]);
   const runIntent = useRef(null);
   useEffect(() => {
     runIntent.current = null;
@@ -27,21 +35,25 @@ export default function Editor() {
   const [from, setFrom] = useState(''),
     [to, setTo] = useState('');
   useEffect(() => {
-    if (q.data) store.load(q.data);
+    if (q.data) {
+      store.load(q.data);
+      setNameInput(null);
+    }
   }, [q.data?._id]);
   useEffect(() => {
     const before = (e) => {
-      if (useEditor.getState().dirty || useEditor.getState().pendingEdits) {
+      if (useEditor.getState().dirty || useEditor.getState().pendingEdits || hasUnfinishedName) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', before);
     return () => window.removeEventListener('beforeunload', before);
-  }, []);
+  }, [hasUnfinishedName]);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      (store.dirty || store.pendingEdits) && currentLocation.pathname !== nextLocation.pathname,
+      (store.dirty || store.pendingEdits || hasUnfinishedName) &&
+      currentLocation.pathname !== nextLocation.pathname,
   );
   useEffect(() => {
     if (blocker.state === 'blocked') {
@@ -62,7 +74,11 @@ export default function Editor() {
       a.setError(e);
     }
   };
+  const requireName = () => {
+    if (nameIsEmpty) throw new Error('Workflow name is required. Enter a name before continuing.');
+  };
   const save = async () => {
+    requireName();
     const state = useEditor.getState();
     if (state.pendingEdits)
       throw new Error('Apply or cancel unfinished inspector/schema edits before saving.');
@@ -81,6 +97,7 @@ export default function Editor() {
     }
   };
   const snapshot = async () => {
+    requireName();
     const state = useEditor.getState();
     if (state.pendingEdits)
       throw new Error(
@@ -163,9 +180,12 @@ export default function Editor() {
             <div className="page-title">
               <div>
                 <p className="eyebrow">DESIGN STUDIO · REVISION {store.revision}</p>
-                <h1>{store.definition.name}</h1>
-                <span role="status" className={`save-state ${store.dirty ? 'unsaved' : ''}`}>
-                  {store.saveState}
+                <h1>{workflowName || 'Name your workflow'}</h1>
+                <span
+                  role="status"
+                  className={`save-state ${store.dirty || hasUnfinishedName ? 'unsaved' : ''}`}
+                >
+                  {hasUnfinishedName ? 'Unsaved' : store.saveState}
                 </span>
                 {w.archivedAt && <strong> · Archived, read only</strong>}
               </div>
@@ -177,6 +197,7 @@ export default function Editor() {
                   disabled={a.busy}
                   onClick={() =>
                     a.act(async () => {
+                      requireName();
                       const report = await api(`${path}/validate`, {
                         method: 'POST',
                         body: { definition: store.definition },
@@ -222,6 +243,7 @@ export default function Editor() {
                       ) {
                         const latest = await api(path);
                         store.load(latest);
+                        setNameInput(null);
                         cache.setQueryData([path], latest);
                       }
                     })
@@ -334,13 +356,26 @@ export default function Editor() {
                     <>
                       <Field
                         label="Workflow name"
-                        value={store.definition.name}
-                        onChange={(e) =>
-                          edit((d) => {
-                            d.name = e.target.value;
-                          })
-                        }
+                        value={workflowName}
+                        maxLength={120}
+                        required
+                        aria-invalid={nameIsEmpty || undefined}
+                        aria-describedby={nameIsEmpty ? 'workflow-name-error' : undefined}
+                        onChange={(e) => {
+                          const name = e.target.value;
+                          setNameInput(name);
+                          if (name)
+                            edit((d) => {
+                              d.name = name;
+                            });
+                          else a.setError(null);
+                        }}
                       />
+                      {nameIsEmpty && (
+                        <small id="workflow-name-error" className="field-error">
+                          Workflow name is required.
+                        </small>
+                      )}
                       <Field label="Description">
                         <textarea
                           value={store.definition.description}

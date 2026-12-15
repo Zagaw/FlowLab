@@ -36,6 +36,72 @@ async function snapshot(page) {
   await page.getByRole('button', { name: 'Create snapshot', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Snapshot Revision' })).toBeVisible();
 }
+
+async function expectCanvasVisible(page, count) {
+  const nodes = page.locator('.react-flow__node');
+  await expect(nodes).toHaveCount(count);
+  for (let i = 0; i < count; i++) await expect(nodes.nth(i)).toBeVisible();
+}
+
+test('canvas remains visible after repeated saves and node edits without refreshing', async ({
+  page,
+}) => {
+  const id = await template(page);
+  await expectCanvasVisible(page, 6);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  // Record even transient hiding of already measured nodes; a later refresh/re-measure
+  // must not conceal the save-time regression from an auto-waiting visibility assertion.
+  await page.evaluate(() => {
+    const ids = new Set(
+      [...document.querySelectorAll('.react-flow__node')].map((n) => n.dataset.id),
+    );
+    window.hiddenCanvasNodes = new Set();
+    new MutationObserver((records) => {
+      for (const r of records)
+        if (
+          r.target.matches('.react-flow__node') &&
+          ids.has(r.target.dataset.id) &&
+          (r.target.style.visibility === 'hidden' || r.oldValue?.includes('visibility: hidden'))
+        )
+          window.hiddenCanvasNodes.add(r.target.dataset.id);
+    }).observe(document.querySelector('.react-flow__nodes'), {
+      attributes: true,
+      attributeFilter: ['style'],
+      attributeOldValue: true,
+      subtree: true,
+    });
+  });
+  await page.getByRole('button', { name: 'Zoom Out', exact: true }).click();
+  const viewport = page.locator('.react-flow__viewport');
+  for (let i = 0; i < 3; i++) {
+    await page.getByLabel('Workflow name').fill(`Canvas save regression ${i}`);
+    const transform = await viewport.getAttribute('style');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('.save-state')).toHaveText(`Saved revision ${i + 2}`);
+    await expectCanvasVisible(page, 6);
+    await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+    expect(await viewport.getAttribute('style')).toBe(transform);
+    expect(await page.evaluate(() => [...window.hiddenCanvasNodes])).toEqual([]);
+  }
+  await page.getByRole('button', { name: 'Validate', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Validation:' })).toBeVisible();
+  await expectCanvasVisible(page, 6);
+  await snapshot(page);
+  await expectCanvasVisible(page, 6);
+  await page.getByRole('button', { name: '+ task', exact: true }).click();
+  await expectCanvasVisible(page, 7);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.save-state')).toHaveText('Saved revision 5');
+  await expectCanvasVisible(page, 7);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(6);
+  const saved = (await json(page, `/workflows/${id}`)).data;
+  expect(saved.definition.nodes).toHaveLength(7);
+  for (const node of saved.definition.nodes)
+    for (const key of ['measured', 'width', 'height', 'selected', 'dragging', 'data'])
+      expect(node).not.toHaveProperty(key);
+  await page.reload();
+  await expectCanvasVisible(page, 7);
+});
 test('canonical small, approved and rejected journeys; saved replay and print', async ({
   page,
 }) => {
@@ -44,9 +110,11 @@ test('canonical small, approved and rejected journeys; saved replay and print', 
   await page.getByLabel('Scenario', { exact: true }).selectOption({ label: 'Small purchase' });
   await page.getByRole('button', { name: 'Run current design', exact: true }).click();
   await expect(page.locator('.result')).toHaveText('Completed — approved');
+  await expectCanvasVisible(page, 6);
   const before = (await json(page, `/workflows/${id}/runs`)).data.items.length;
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('Event 2 of 4')).toBeVisible();
+  await expectCanvasVisible(page, 6);
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
@@ -378,4 +446,63 @@ test('unfinished rule edits block saving and fixing a missing route creates a fr
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('button', { name: 'Run current design', exact: true }).click();
   await expect(page.locator('.result')).toHaveText('Completed — rejected');
+});
+
+test('permanent deletion confirms its scope, supports cancellation, and works in active and archived lists', async ({
+  page,
+}) => {
+  const id = await template(page);
+  await snapshot(page);
+  await page.getByLabel('Scenario', { exact: true }).selectOption({ label: 'Small purchase' });
+  await page.getByRole('button', { name: 'Run current design', exact: true }).click();
+  await expect(page.locator('.result')).toHaveText('Completed — approved');
+  const versions = (await json(page, `/workflows/${id}/versions`)).data.items;
+  const scenarios = (await json(page, `/workflows/${id}/scenarios`)).data.items;
+  const runs = (await json(page, `/workflows/${id}/runs`)).data.items;
+  const copy = (await json(page, `/workflows/${id}/duplicate`, 'POST', {})).data;
+  await page.getByRole('link', { name: 'My workflows', exact: true }).click();
+  const target = page
+    .locator('article.workflow-card')
+    .filter({ has: page.getByRole('heading', { name: 'Equipment purchase', exact: true }) });
+  let deleteRequests = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'DELETE' && new URL(r.url()).pathname === `/api/v1/workflows/${id}`)
+      deleteRequests++;
+  });
+  page.once('dialog', async (dialog) => {
+    expect(dialog.type()).toBe('confirm');
+    expect(dialog.message()).toContain('Equipment purchase');
+    for (const text of ['snapshots', 'scenarios', 'run history', 'cannot be undone'])
+      expect(dialog.message()).toContain(text);
+    await dialog.dismiss();
+  });
+  await target.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+  await expect(target).toBeVisible();
+  expect(deleteRequests).toBe(0);
+  expect((await json(page, `/workflows/${id}`)).status).toBe(200);
+  page.once('dialog', (dialog) => dialog.accept());
+  await target.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+  await expect(target).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('permanently deleted');
+  for (const path of [
+    `/workflows/${id}`,
+    `/workflows/${id}/versions/${versions[0]._id}`,
+    `/workflows/${id}/scenarios/${scenarios[0]._id}`,
+    `/workflows/${id}/runs/${runs[0]._id}`,
+  ])
+    expect((await json(page, path)).status).toBe(404);
+  expect(deleteRequests).toBe(1);
+  const remaining = page
+    .locator('article.workflow-card')
+    .filter({ has: page.getByRole('heading', { name: 'Equipment purchase (copy)', exact: true }) });
+  await expect(remaining).toBeVisible();
+  await remaining.getByRole('button', { name: 'Archive', exact: true }).click();
+  await expect(remaining).toHaveCount(0);
+  await page.getByRole('button', { name: 'Archived', exact: true }).click();
+  await expect(remaining).toBeVisible();
+  page.once('dialog', (dialog) => dialog.accept());
+  await remaining.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+  await expect(remaining).toHaveCount(0);
+  expect((await json(page, `/workflows/${copy._id}`)).status).toBe(404);
+  expect((await json(page, '/templates')).data).toHaveLength(2);
 });

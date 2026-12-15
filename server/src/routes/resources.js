@@ -14,6 +14,8 @@ import { templates, blankDefinition } from '@flowlab/domain/fixtures';
 import { Workflow, Version, Scenario, Run } from '../models/index.js';
 import { repository } from '../repositories/index.js';
 import { ExecutionService, deleteScenario } from '../services/execution.js';
+import { deleteWorkflow } from '../services/workflows.js';
+import { withWorkflowWriteLock } from '../services/workflow-write-lock.js';
 import { fail } from '../middleware/errors.js';
 import { page } from '../middleware/pagination.js';
 const oid = z.string().regex(/^[a-f\d]{24}$/i);
@@ -21,6 +23,12 @@ const revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 const uuid = z.string().uuid();
 export function resourceRoutes(config, simulationLimiter, executionDependencies) {
   const router = Router();
+  const writeRoute = (method, path, ...handlers) => {
+    const action = handlers.pop();
+    router[method](path, ...handlers, (req, res) =>
+      withWorkflowWriteLock(req.repo.ownerId, req.params.id, () => action(req, res)),
+    );
+  };
   router.use(['/workflows', '/templates'], (req, _res, next) => {
     if (!req.session.userId) fail(401, 'AUTH_REQUIRED', 'Please sign in.');
     req.repo = repository(req.session.userId);
@@ -45,10 +53,13 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     if (!t || !Object.hasOwn(templates, req.params.key))
       fail(404, 'NOT_FOUND', 'Template unavailable.');
     parse(z.object({}).strict(), req.body ?? {});
-    const w = await Workflow.create({ ownerId: req.repo.ownerId, definition: t.definition });
-    await Scenario.insertMany(
-      t.scenarios.map((s) => ({ ...s, ownerId: req.repo.ownerId, workflowId: w._id })),
-    );
+    const w = new Workflow({ ownerId: req.repo.ownerId, definition: t.definition });
+    await withWorkflowWriteLock(req.repo.ownerId, w._id, async () => {
+      await w.save();
+      await Scenario.insertMany(
+        t.scenarios.map((s) => ({ ...s, ownerId: req.repo.ownerId, workflowId: w._id })),
+      );
+    });
     res.status(201).ok(w);
   });
   router.post('/workflows/import', async (req, res) => {
@@ -84,6 +95,10 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     );
   });
   router.get('/workflows/:id', async (req, res) => res.ok(await req.repo.workflow(req.params.id)));
+  writeRoute('delete', '/workflows/:id', async (req, res) => {
+    const { expectedRevision } = parse(z.object({ expectedRevision: revision }).strict(), req.body);
+    res.ok(await deleteWorkflow(req.repo, req.params.id, expectedRevision));
+  });
   const conflict = async (req) => {
     const w = await req.repo.workflow(req.params.id);
     if (w.archivedAt) fail(409, 'WORKFLOW_ARCHIVED', 'Restore the workflow before making changes.');
@@ -91,7 +106,7 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
       currentRevision: w.draftRevision,
     });
   };
-  router.put('/workflows/:id/draft', async (req, res) => {
+  writeRoute('put', '/workflows/:id/draft', async (req, res) => {
     const { expectedRevision, definition } = parse(
       z.object({ expectedRevision: revision, definition: z.unknown() }).strict(),
       req.body,
@@ -102,6 +117,7 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
         _id: req.params.id,
         ownerId: req.repo.ownerId,
         archivedAt: null,
+        deletingAt: null,
         draftRevision: expectedRevision,
       },
       { $set: { definition: d }, $inc: { draftRevision: 1 } },
@@ -110,25 +126,30 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     if (!w) await conflict(req);
     res.ok(w);
   });
-  router.post('/workflows/:id/validate', async (req, res) => {
+  writeRoute('post', '/workflows/:id/validate', async (req, res) => {
     const w = await req.repo.workflow(req.params.id);
     const data = parse(z.object({ definition: z.unknown().optional() }).strict(), req.body ?? {});
     res.ok(validateWorkflow(data.definition ?? w.definition));
   });
-  router.post('/workflows/:id/duplicate', async (req, res) => {
+  writeRoute('post', '/workflows/:id/duplicate', async (req, res) => {
     parse(z.object({}).strict(), req.body ?? {});
     const source = await req.repo.workflow(req.params.id);
     const definition = structuredClone(source.definition);
     definition.name = `${definition.name.slice(0, 110)} (copy)`;
     res.status(201).ok(await Workflow.create({ ownerId: req.repo.ownerId, definition }));
   });
-  router.patch('/workflows/:id/archive', async (req, res) => {
+  writeRoute('patch', '/workflows/:id/archive', async (req, res) => {
     const data = parse(
       z.object({ archived: z.boolean(), expectedRevision: revision }).strict(),
       req.body,
     );
     const w = await Workflow.findOneAndUpdate(
-      { _id: req.params.id, ownerId: req.repo.ownerId, draftRevision: data.expectedRevision },
+      {
+        _id: req.params.id,
+        ownerId: req.repo.ownerId,
+        draftRevision: data.expectedRevision,
+        deletingAt: null,
+      },
       { $set: { archivedAt: data.archived ? new Date() : null }, $inc: { draftRevision: 1 } },
       { returnDocument: 'after' },
     ).lean();
@@ -140,7 +161,7 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     }
     res.ok(w);
   });
-  router.post('/workflows/:id/versions', async (req, res) => {
+  writeRoute('post', '/workflows/:id/versions', async (req, res) => {
     const { expectedRevision } = parse(z.object({ expectedRevision: revision }).strict(), req.body);
     const w = await req.repo.active(req.params.id);
     if (w.draftRevision !== expectedRevision)
@@ -208,7 +229,7 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
       ),
     );
   });
-  router.post('/workflows/:id/scenarios', async (req, res) => {
+  writeRoute('post', '/workflows/:id/scenarios', async (req, res) => {
     await req.repo.active(req.params.id);
     const data = parseScenario(req.body);
     res
@@ -219,7 +240,7 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     await req.repo.workflow(req.params.id);
     res.ok(await req.repo.scenario(req.params.id, req.params.scenarioId));
   });
-  router.put('/workflows/:id/scenarios/:scenarioId', async (req, res) => {
+  writeRoute('put', '/workflows/:id/scenarios/:scenarioId', async (req, res) => {
     await req.repo.active(req.params.id);
     const { expectedRevision, scenario } = parse(
       z.object({ expectedRevision: revision, scenario: z.unknown() }).strict(),
@@ -244,14 +265,14 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     }
     res.ok(s);
   });
-  router.delete('/workflows/:id/scenarios/:scenarioId', async (req, res) => {
+  writeRoute('delete', '/workflows/:id/scenarios/:scenarioId', async (req, res) => {
     await deleteScenario(req.repo, req.params.id, req.params.scenarioId);
     res.ok({ deleted: true });
   });
   const runBody = z
     .object({ versionId: oid, scenarioId: oid, options: z.unknown().optional() })
     .strict();
-  router.post('/workflows/:id/runs', simulationLimiter, async (req, res) => {
+  writeRoute('post', '/workflows/:id/runs', simulationLimiter, async (req, res) => {
     const body = parse(runBody, req.body);
     const key = parse(uuid, req.get('Idempotency-Key'));
     await req.repo.workflow(req.params.id);
@@ -262,7 +283,7 @@ export function resourceRoutes(config, simulationLimiter, executionDependencies)
     );
     res.status(result.reused ? 200 : 201).ok(result.run);
   });
-  router.post('/workflows/:id/run-suite', simulationLimiter, async (req, res) => {
+  writeRoute('post', '/workflows/:id/run-suite', simulationLimiter, async (req, res) => {
     const body = parse(
       z
         .object({

@@ -78,6 +78,7 @@ export const Workflow = model(
     definition,
     draftRevision: { type: Number, default: 1 },
     archivedAt: { type: Date, default: null },
+    deletingAt: { type: Date, default: null },
     seedKey: String,
   },
   [

@@ -17,6 +17,7 @@ import { useApi, useAction, Loading, Message, Field, Empty } from '../components
 import Editor from '../features/editor/Editor.jsx';
 import Scenarios from '../features/scenarios/Scenarios.jsx';
 import { Runs, RunDetail, Versions, Compare } from '../features/simulations/Runs.jsx';
+import Landing from '../features/landing/Landing.jsx';
 const Auth = createContext(null);
 function Root() {
   const user = useApi('/auth/me');
@@ -25,6 +26,10 @@ function Root() {
       <Outlet />
     </Auth.Provider>
   );
+}
+function LandingPage() {
+  const auth = useContext(Auth);
+  return <Landing user={auth.data} />;
 }
 function Protected() {
   const auth = useContext(Auth);
@@ -84,7 +89,7 @@ function AuthPage({ register = false }) {
   return (
     <div className="auth-layout">
       <section className="auth-intro">
-        <Link className="brand" to="/workflows">
+        <Link className="brand" to="/">
           <WorkflowIcon /> FlowLab
         </Link>
         <p className="eyebrow">CLARITY BEFORE CODE</p>
@@ -184,6 +189,30 @@ function Workflows() {
     cache = useQueryClient();
   const refresh = () =>
     cache.invalidateQueries({ predicate: (q) => q.queryKey[0]?.startsWith('/workflows?') });
+  const permanentlyDelete = (workflow) => {
+    if (
+      !window.confirm(
+        `Delete “${workflow.definition.name}” permanently?\n\nThis will delete the workflow, all snapshots, scenarios, and run history. This cannot be undone.`,
+      )
+    )
+      return;
+    a.act(async () => {
+      try {
+        await api(`/workflows/${workflow._id}`, {
+          method: 'DELETE',
+          body: { expectedRevision: workflow.draftRevision },
+        });
+        cache.removeQueries({
+          predicate: (q) => q.queryKey[0]?.startsWith(`/workflows/${workflow._id}`),
+        });
+        a.setNotice(
+          `“${workflow.definition.name}” and all its snapshots, scenarios, and run history were permanently deleted.`,
+        );
+      } finally {
+        await refresh();
+      }
+    });
+  };
   return (
     <>
       <div className="page-title">
@@ -282,16 +311,30 @@ function Workflows() {
                   </div>
                   <small>REVISION {w.draftRevision}</small>
                   <h3>
-                    <Link to={`/workflows/${w._id}/edit`}>{w.definition.name}</Link>
+                    {w.deletingAt ? (
+                      w.definition.name
+                    ) : (
+                      <Link to={`/workflows/${w._id}/edit`}>{w.definition.name}</Link>
+                    )}
                   </h3>
                   <p>{w.definition.description || 'An open canvas for your next process.'}</p>
+                  {w.deletingAt && (
+                    <p className="error">
+                      Deletion is incomplete. Retry deletion to finish removing this workflow and
+                      its history.
+                    </p>
+                  )}
                   <small>Updated {new Date(w.updatedAt).toLocaleString()}</small>
                   <div className="actions">
-                    <Link className="button" to={`/workflows/${w._id}/edit`}>
-                      Open workflow
-                    </Link>
+                    {w.deletingAt ? (
+                      <button disabled>Deletion pending</button>
+                    ) : (
+                      <Link className="button" to={`/workflows/${w._id}/edit`}>
+                        Open workflow
+                      </Link>
+                    )}
                     <button
-                      disabled={a.busy}
+                      disabled={a.busy || !!w.deletingAt}
                       onClick={() =>
                         a.act(async () => {
                           const copy = await api(`/workflows/${w._id}/duplicate`, {
@@ -306,7 +349,7 @@ function Workflows() {
                       Duplicate
                     </button>
                     <button
-                      disabled={a.busy}
+                      disabled={a.busy || !!w.deletingAt}
                       onClick={() =>
                         a.act(async () => {
                           await api(`/workflows/${w._id}/archive`, {
@@ -318,6 +361,13 @@ function Workflows() {
                       }
                     >
                       {archived ? 'Restore' : 'Archive'}
+                    </button>
+                    <button
+                      className="danger"
+                      disabled={a.busy}
+                      onClick={() => permanentlyDelete(w)}
+                    >
+                      {w.deletingAt ? 'Retry deletion' : 'Delete permanently'}
                     </button>
                   </div>
                 </article>
@@ -366,12 +416,12 @@ const router = createBrowserRouter([
       </div>
     ),
     children: [
+      { path: '/', element: <LandingPage /> },
       { path: '/login', element: <AuthPage /> },
       { path: '/register', element: <AuthPage register /> },
       {
         element: <Protected />,
         children: [
-          { path: '/', element: <Navigate to="/workflows" replace /> },
           { path: '/workflows', element: <Workflows /> },
           {
             path: '/workflows/:workflowId',
